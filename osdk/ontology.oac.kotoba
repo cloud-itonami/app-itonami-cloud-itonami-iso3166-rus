@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-rus
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.iso3166rusmarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-rus")
+  (:iri-base "https://itonami.cloud/ns/iso3166-rus-market-entry-compliance#")
+
+  (class :iso3166-rus-market-entry-compliance/RegisteredEntity
+    (:extends [:kotoba/Resource])
+    (:implements [:iso3166-rus-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :iso3166-rus-market-entry-compliance/entityId)
+    (:required [:iso3166-rus-market-entry-compliance/entityId :iso3166-rus-market-entry-compliance/inn :iso3166-rus-market-entry-compliance/iso3166Code :iso3166-rus-market-entry-compliance/legalForm :iso3166-rus-market-entry-compliance/registrationDate :iso3166-rus-market-entry-compliance/innVerified :iso3166-rus-market-entry-compliance/registryId])
+    (:invariant "innVerified must be true before any MarketEntryPhase linked to this entity can transition to in-progress.")
+    (:meaning "Enforces that every RegisteredEntity must have a valid INN and ISO3166 code before any market-entry phase can begin."))
+
+  (class :iso3166-rus-market-entry-compliance/StatuteRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:iso3166-rus-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :iso3166-rus-market-entry-compliance/statuteId)
+    (:required [:iso3166-rus-market-entry-compliance/statuteId :iso3166-rus-market-entry-compliance/statuteCode :iso3166-rus-market-entry-compliance/effectiveDate :iso3166-rus-market-entry-compliance/sourceUrl :iso3166-rus-market-entry-compliance/retrievedAt :iso3166-rus-market-entry-compliance/summaryText])
+    (:invariant "sourceUrl and retrievedAt must both be non-null; summaryText must only state what the cited source confirms.")
+    (:meaning "Guarantees that no statute record exists without a verified source URL and retrieval timestamp."))
+
+  (class :iso3166-rus-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:iso3166-rus-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :iso3166-rus-market-entry-compliance/phaseId)
+    (:required [:iso3166-rus-market-entry-compliance/phaseId :iso3166-rus-market-entry-compliance/phaseName :iso3166-rus-market-entry-compliance/status :iso3166-rus-market-entry-compliance/startedAt :iso3166-rus-market-entry-compliance/completedAt :iso3166-rus-market-entry-compliance/governorDecision :iso3166-rus-market-entry-compliance/entityId :iso3166-rus-market-entry-compliance/statuteId])
+    (:invariant "An item not in culture.facts/catalog has no spec-basis; sourceUrl and retrievedAt are mandatory.")
+    (:meaning "Ensures that every culture catalog entry cites a source that was actually fetched and read."))
+
+  (class :iso3166-rus-market-entry-compliance/CultureCatalogEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:iso3166-rus-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :iso3166-rus-market-entry-compliance/catalogEntryId)
+    (:required [:iso3166-rus-market-entry-compliance/catalogEntryId :iso3166-rus-market-entry-compliance/category :iso3166-rus-market-entry-compliance/nameRu :iso3166-rus-market-entry-compliance/nameEn :iso3166-rus-market-entry-compliance/sourceUrl :iso3166-rus-market-entry-compliance/retrievedAt])
+    (:invariant "rationale must be non-empty and decidedAt must be set; automated decisions must reference the governor contract.")
+    (:meaning "Requires that every governance decision is recorded in the audit ledger with full rationale."))
+
+  (class :iso3166-rus-market-entry-compliance/ComplianceRegistry
+    (:extends [:kotoba/Resource])
+    (:implements [:iso3166-rus-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :iso3166-rus-market-entry-compliance/registryId)
+    (:required [:iso3166-rus-market-entry-compliance/registryId :iso3166-rus-market-entry-compliance/iso3166Code :iso3166-rus-market-entry-compliance/totalEntities :iso3166-rus-market-entry-compliance/lastSyncedAt :iso3166-rus-market-entry-compliance/auditLedgerActive :iso3166-rus-market-entry-compliance/catalogEntryId])
+    (:invariant "totalEntities must equal the count of RegisteredEntity objects linked via registryTracksEntity.")
+    (:meaning "Maintains consistency between the compliance registry and its tracked entities."))
+
+  (class :iso3166-rus-market-entry-compliance/GovernanceDecision
+    (:extends [:kotoba/Resource])
+    (:implements [:iso3166-rus-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :iso3166-rus-market-entry-compliance/decisionId)
+    (:required [:iso3166-rus-market-entry-compliance/decisionId :iso3166-rus-market-entry-compliance/decisionType :iso3166-rus-market-entry-compliance/rationale :iso3166-rus-market-entry-compliance/decidedAt :iso3166-rus-market-entry-compliance/automated :iso3166-rus-market-entry-compliance/phaseId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A decision issued by the market-entry compliance governor regarding an entity's compliance status."))
+
+  (relation :iso3166-rus-market-entry-compliance/entityHasMarketEntryPhase
+    (:from :iso3166-rus-market-entry-compliance/RegisteredEntity)
+    (:to :iso3166-rus-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :iso3166-rus-market-entry-compliance/entityId))
+
+  (relation :iso3166-rus-market-entry-compliance/marketEntryPhaseGovernedByDecision
+    (:from :iso3166-rus-market-entry-compliance/MarketEntryPhase)
+    (:to :iso3166-rus-market-entry-compliance/GovernanceDecision)
+    (:foreign-key :iso3166-rus-market-entry-compliance/phaseId))
+
+  (relation :iso3166-rus-market-entry-compliance/statuteAppliesToPhase
+    (:from :iso3166-rus-market-entry-compliance/StatuteRecord)
+    (:to :iso3166-rus-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :iso3166-rus-market-entry-compliance/statuteId))
+
+  (relation :iso3166-rus-market-entry-compliance/registryTracksEntity
+    (:from :iso3166-rus-market-entry-compliance/ComplianceRegistry)
+    (:to :iso3166-rus-market-entry-compliance/RegisteredEntity)
+    (:foreign-key :iso3166-rus-market-entry-compliance/registryId))
+
+  (relation :iso3166-rus-market-entry-compliance/catalogEntryBelongsToCountry
+    (:from :iso3166-rus-market-entry-compliance/CultureCatalogEntry)
+    (:to :iso3166-rus-market-entry-compliance/ComplianceRegistry)
+    (:foreign-key :iso3166-rus-market-entry-compliance/catalogEntryId))
+
+  (action :iso3166-rus-market-entry-compliance/verify-inn-against-egrul
+    (:target :iso3166-rus-market-entry-compliance/RegisteredEntity)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Verifies the entity's INN against the Russian Federal Tax Service EGRUL registry and updates the innVerified flag."))
+
+  (action :iso3166-rus-market-entry-compliance/advance-market-entry-phase
+    (:target :iso3166-rus-market-entry-compliance/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions a market-entry phase to the next status (in-progress to completed or blocked to in-progress)."))
+
+  (action :iso3166-rus-market-entry-compliance/issue-governance-decision
+    (:target :iso3166-rus-market-entry-compliance/GovernanceDecision)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Records a new governance decision for a market-entry phase, citing applicable statutes."))
+
+  (action :iso3166-rus-market-entry-compliance/register-culture-catalog-entry
+    (:target :iso3166-rus-market-entry-compliance/CultureCatalogEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Adds a new entry to the national regional-culture catalog with mandatory source URL and retrieval timestamp."))
+
+  (action :iso3166-rus-market-entry-compliance/sync-compliance-registry
+    (:target :iso3166-rus-market-entry-compliance/ComplianceRegistry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Synchronizes the compliance registry with upstream source systems and updates the lastSyncedAt timestamp."))
+
+)
